@@ -39,6 +39,11 @@ public final class Updater {
         return false;
     }
 
+    /** 받아 놓고 아직 적용하지 않은 버전. 없으면 0. */
+    public static int pending(File root) {
+        return version(new File(root, "pending"));
+    }
+
     static boolean safe(String name) {
         return name.matches("[A-Za-z0-9_\\-./]+") && !name.contains("..") && !name.startsWith("/");
     }

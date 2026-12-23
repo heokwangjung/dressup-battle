@@ -2,6 +2,8 @@ package app.mongle.closet;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.widget.Toast;
 import android.webkit.*;
 import java.io.*;
 
@@ -9,13 +11,17 @@ public class MainActivity extends Activity {
     private static final String HOST = "mong.local";
     private WebView web;
     private File root;
-    private boolean useLive;
+    private static final long APPLY_WITHIN = 20_000, CHECK_EVERY = 10 * 60_000;
+    private volatile boolean useLive;
+    private boolean checking;
+    private long lastCheck;
+    private int bundled;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = getFilesDir();
-        int bundled = 0;
+        bundled = 0;
         try { bundled = Updater.version(getAssets().open("web/" + Updater.VERSION)); } catch (IOException ignored) { }
         useLive = Updater.apply(root, bundled);
 
@@ -25,6 +31,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -42,7 +49,7 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/");
-        checkUpdate(bundled);
+        checkUpdate();
     }
 
     private WebResourceResponse open(String name) {
@@ -57,27 +64,41 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void checkUpdate(int bundled) {
+    /**
+     * 새 버전을 받아 곧바로 화면에 적용한다. 놀던 중에 갑자기 바뀌지 않도록,
+     * 받는 데 오래 걸렸으면 적용하지 않고 다음에 켤 때로 미룬다.
+     */
+    private void checkUpdate() {
+        if (checking) return;
+        checking = true;
+        final long started = SystemClock.elapsedRealtime();
+        lastCheck = started;
         final int current = useLive ? Updater.version(new File(root, "live")) : bundled;
         new Thread(new Runnable() { public void run() {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("update_url.txt"), "UTF-8"))) {
                 String base = r.readLine();
-                if (base == null || !base.startsWith("https://")) { report("업데이트 주소 없음"); return; }
-                Updater.fetch(base.trim(), root, current);
-                report("지금 버전 " + current + " · " + Updater.status);
-            } catch (Throwable e) { report("업데이트 오류: " + e); }
+                if (base != null && base.startsWith("https://")) Updater.fetch(base.trim(), root, current);
+            } catch (Throwable ignored) { }
+            runOnUiThread(new Runnable() { public void run() {
+                checking = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (Updater.pending(root) <= current) return;
+                if (SystemClock.elapsedRealtime() - started > APPLY_WITHIN) return;
+                useLive = Updater.apply(root, bundled);
+                web.reload();
+                Toast.makeText(MainActivity.this, "새로운 게 추가됐어요!", Toast.LENGTH_SHORT).show();
+            }});
         }}).start();
-    }
-
-    private void report(final String text) {
-        runOnUiThread(new Runnable() { public void run() {
-            android.widget.Toast.makeText(MainActivity.this, text, android.widget.Toast.LENGTH_LONG).show();
-        }});
     }
 
     @Override
     protected void onPause() { super.onPause(); web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+        // 홈 화면에 나갔다가 한참 뒤 돌아온 경우에도 새 버전을 확인
+        if (SystemClock.elapsedRealtime() - lastCheck > CHECK_EVERY) checkUpdate();
+    }
 }
