@@ -1,4 +1,5 @@
 build/
 *.apk
+!download/*.apk
 *.keystore
 __pycache__/
