@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""app/ 를 담은 안드로이드 설치 파일을 download/ 에 만든다.
+"""app/ 를 담은 안드로이드 설치 파일을 build/ 에 만든다.
 사용법: KEYSTORE=서명키파일 KEY_PASS=암호 python3 apk.py
 필요한 것(Ubuntu): aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 JDK, 파이썬 Pillow
 서명 키는 저장소에 올리지 않는다. 키가 달라지면 휴대폰에서 앱을 지우고 새로 깔아야 한다."""
@@ -45,6 +45,4 @@ subprocess.run(['aapt', 'add', '-k', 'unsigned.apk', 'classes.dex'], cwd=B, chec
 run('zipalign', '-f', '4', B / 'unsigned.apk', B / 'aligned.apk')
 run('apksigner', 'sign', '--ks', key, '--ks-pass', 'env:KEY_PASS', '--out', B / 'dressup-battle.apk', B / 'aligned.apk')
 run('apksigner', 'verify', '--min-sdk-version', '24', B / 'dressup-battle.apk')
-pathlib.Path('download').mkdir(exist_ok=True)
-shutil.copy(B / 'dressup-battle.apk', 'download/dressup-battle.apk')
-print('완료: download/dressup-battle.apk (버전', version, ')')
+print('완료: build/dressup-battle.apk (버전', version, ') - GitHub 릴리즈에 올리세요')
