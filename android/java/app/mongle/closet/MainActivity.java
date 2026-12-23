@@ -62,10 +62,17 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() { public void run() {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("update_url.txt"), "UTF-8"))) {
                 String base = r.readLine();
-                if (base == null || !base.startsWith("https://")) return;
+                if (base == null || !base.startsWith("https://")) { report("업데이트 주소 없음"); return; }
                 Updater.fetch(base.trim(), root, current);
-            } catch (IOException ignored) { }
+                report("지금 버전 " + current + " · " + Updater.status);
+            } catch (Throwable e) { report("업데이트 오류: " + e); }
         }}).start();
+    }
+
+    private void report(final String text) {
+        runOnUiThread(new Runnable() { public void run() {
+            android.widget.Toast.makeText(MainActivity.this, text, android.widget.Toast.LENGTH_LONG).show();
+        }});
     }
 
     @Override

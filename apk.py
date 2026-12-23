@@ -13,7 +13,8 @@ UPDATE_URL = 'https://raw.githubusercontent.com/heokwangjung/dressup-battle/main
 JAR = '/usr/lib/android-sdk/platforms/android-23/android.jar'
 key = os.environ['KEYSTORE']
 os.environ['KEY_PASS']
-version = int(open('app/version.txt').readline())
+APK_VERSION = 4  # APK를 새로 낼 때마다 1 올린다 (게임 내용 버전과 별개)
+version = APK_VERSION
 
 B = pathlib.Path('build')
 shutil.rmtree(B, ignore_errors=True)

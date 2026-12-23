@@ -11,6 +11,8 @@ import java.util.*;
  */
 public final class Updater {
     public static final String VERSION = "version.txt";
+    /** 마지막 확인 결과를 사람이 읽을 수 있게 적어 둔다. */
+    public static volatile String status = "";
 
     public static int version(InputStream in) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
@@ -74,7 +76,7 @@ public final class Updater {
             byte[] list = get(base + VERSION + bust);
             int next = version(new ByteArrayInputStream(list));
             int have = Math.max(current, Math.max(version(pending), version(new File(root, "live"))));
-            if (next <= have) return false;
+            if (next <= have) { status = next == 0 ? "업데이트 목록을 읽지 못함" : "최신 버전입니다 (" + have + ")"; return false; }
             delete(tmp);
             String[] lines = new String(list, "UTF-8").split("\n");
             boolean page = false;
@@ -92,8 +94,11 @@ public final class Updater {
             if (!page) throw new IOException("no index.html");
             try (OutputStream o = new FileOutputStream(new File(tmp, VERSION))) { o.write(list); }
             delete(pending);
-            return tmp.renameTo(pending);
+            boolean moved = tmp.renameTo(pending);
+            status = moved ? "새 버전 " + next + " 받음. 앱을 껐다 켜면 적용됩니다" : "받은 파일을 옮기지 못함";
+            return moved;
         } catch (Exception e) {
+            status = "업데이트 실패: " + e.getClass().getSimpleName() + " " + e.getMessage();
             delete(tmp);
             return false;
         }
