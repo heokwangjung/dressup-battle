@@ -20,7 +20,8 @@
 ## 게임 수정 후 배포
 
 1. `src/` 를 고친다.
-2. `python3 publish.py`
-3. 커밋하고 `main` 에 푸시한다.
+2. `node make_thumbs.js` (작은 그림을 다시 만든다. Playwright 필요)
+3. `python3 publish.py`
+4. 커밋하고 `main` 에 푸시한다.
 
 APK를 다시 만들 일은 `android/` 를 고쳤거나 앱 이름·아이콘을 바꿀 때뿐입니다 (`apk.py` 참고). 새 APK는 GitHub 릴리즈에 `dressup-battle.apk` 라는 이름으로 올립니다.

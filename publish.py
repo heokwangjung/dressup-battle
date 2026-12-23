@@ -15,7 +15,10 @@ assert page.count('</head>') == 1
 page = page.replace('</head>', '<style>body{-webkit-user-select:none;user-select:none;overscroll-behavior:none}'
                     'button{touch-action:manipulation}</style></head>')
 
-files = {'index.html': page.encode('utf-8')}
+thumbs = (SRC / 'thumbs.js').read_text(encoding='utf-8')
+source = hashlib.sha256((SRC / 'index.html').read_bytes()).hexdigest()
+assert thumbs.startswith(f'// source {source}\n'), 'src/index.html 이 바뀌었습니다. 먼저 node make_thumbs.js 를 실행하세요.'
+files = {'index.html': page.encode('utf-8'), 'thumbs.js': thumbs.encode('utf-8')}
 for name in ('three.min.js', 'GLTFLoader.js'):
     files['lib/' + name] = (LIB / name).read_bytes()
 for glb in sorted(SRC.glob('*.glb')):

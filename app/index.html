@@ -31,13 +31,21 @@ canvas#c{width:100%;height:100%;display:block}
 #app.show #panel,#app.show #rnd,#app.show #go{display:none}#app.show #stage{flex:1 1 100%}#app.show canvas#c{pointer-events:none}
 [hidden]{display:none!important}
 @media(min-aspect-ratio:1/1){#app{flex-direction:row}#stage{flex:1 1 55%}#panel{flex:0 0 45%;border-radius:18px 0 0 18px}}
+#intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#fff7fb,#ffd3e4 80%);color:#a93667;transition:opacity .35s}
+#intro.gone{opacity:0;pointer-events:none}
+#intro .icon{font-size:72px;animation:hop 1s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-12px)}}
+#intro h1{font-size:30px}#intro p{font-size:14px;font-weight:700}
+#intro .bar{width:min(240px,66vw);height:14px;border-radius:99px;background:#fff;border:2px solid #ffb7d2;overflow:hidden}
+#intro .bar i{display:block;height:100%;width:0;background:#e0578c;transition:width .15s}
 </style><style>body{-webkit-user-select:none;user-select:none;overscroll-behavior:none}button{touch-action:manipulation}</style></head><body>
+<div id="intro"><div class="icon">🎀</div><h1>꾸미기 대결</h1><div class="bar"><i></i></div><p>옷장을 정리하고 있어요…</p></div>
 <div id="app"><div id="stage"><canvas id="c"></canvas><button class="fab" id="rnd">🎲 랜덤</button><button class="fab" id="go">⚔️ AI 대결</button><div id="banner" hidden></div><button class="fab" id="skip" hidden>건너뛰기 ⏭</button><button class="fab" id="snd">🔊</button>
 <div id="hud" hidden><b id="theme"></b><span id="time"></span><button class="sub" id="quit">그만</button><button id="done">준비 완료!</button></div>
 <div id="result" hidden><div id="stars"></div><b id="praise"></b><div id="liked"></div><div id="hint"></div><div class="btns"><button id="again">다시 대결</button><button id="free">자유 꾸미기</button></div></div></div>
 <div id="panel"><div id="tabs"></div><div id="colors"></div><div id="grid"></div></div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
+<script src="thumbs.js"></script>
 <script>
 const col=h=>new THREE.Color(h).convertSRGBToLinear(),PI=Math.PI,TAU=PI*2;
 const SKIN='#ffd9c4';
@@ -595,7 +603,7 @@ const ending=()=>show.totals[0]>show.totals[1]?'win':show.totals[0]<show.totals[
 
 // ── 화면
 const TABS=[['top','상의',TOPS,'topC'],['bottom','하의',BOTTOMS,'bottomC'],['dress','원피스',DRESSES],['shoes','신발',SHOES,'shoesC'],['hair','머리',HAIR,'hairC'],['bangs','앞머리',BANGS],['eyes','눈',EYES,'eyeC'],['nose','코',NOSES],['mouth','입',MOUTHS],['face','표정',FACE],['acc','소품',ACC],['shape','체형',SHAPES],['move','동작',MOVES],['bg','배경',BGS]];
-let tab='top';const thumbs={};
+let tab='top';const thumbs=Object.assign({},window.THUMBS);
 // 목록 그림: 지금 코디에 그 아이템만 바꿔 작게 그려 둠
 const VIEW={bangs:[1.46,1.45],eyes:[1.38,.95],nose:[1.33,.6],mouth:[1.3,.6],dress:[.8,2.2],top:[.9,1.5],bottom:[.58,1.8],shoes:[.14,.9],hair:[1.32,2.3],face:[1.39,1.45],acc:[1.36,2.5],shape:[1,4.4],move:[1,4.6]};
 async function shot(key,id){
@@ -607,7 +615,26 @@ async function shot(key,id){
   const [y,d]=key==='acc'?({head:[1.42,2.5],mask:[1.4,1.8],eyes:[1.38,1.3],neck:[1.02,1.25],back:[.93,ACC[id].wing?3.5:2.4],hand:id==='balloon'?[1.12,3.3]:[.95,2.6],blanket:[1,3.4]})[ACC[id].slot]:VIEW[key],half=Math.tan(cam.fov*PI/360);
   renderer.setPixelRatio(1);renderer.setSize(200,200,false);cam.aspect=1;cam.updateProjectionMatrix();floor.visible=false;cam.clearViewOffset();
   cam.position.set(0,y+.05,d*(.249/half));cam.lookAt(0,y,0);renderer.render(scene,cam);
-  const url=c.toDataURL();floor.visible=true;yaw=y0;Object.assign(S,JSON.parse(keep));return url;}
+  const url=c.toDataURL('image/webp',.9);floor.visible=true;yaw=y0;Object.assign(S,JSON.parse(keep));return url;}
+// 작은 그림은 make_thumbs.js 가 미리 만들어 thumbs.js 에 넣어 둠. 빠진 것만 여기서 그림
+let loading=true,touched=0;
+const LIMIT=90000;
+const listThumbs=names=>TABS.filter(t=>names.includes(t[0])).flatMap(([key,,items])=>Object.keys(items).filter(id=>!(id==='none'&&key==='top')).map(id=>[key,id]));
+async function makeThumb(key,id){const tk=key+':'+id;if(thumbs[tk])return;thumbs[tk]=await shot(key,id);await build();resize();renderer.render(scene,cam);}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function prepare(){
+  const el=document.getElementById('intro'),bar=el.querySelector('i'),note=el.querySelector('p'),started=performance.now();
+  try{const all=listThumbs(TABS.map(t=>t[0]).filter(k=>k!=='bg'));
+    for(let i=0;i<all.length&&performance.now()-started<LIMIT;i++){const [key,id]=all[i];
+      if(!thumbs[key+':'+id]){await queue(()=>makeThumb(key,id));const pct=Math.round((i+1)/all.length*100);bar.style.width=pct+'%';note.textContent='옷장을 정리하고 있어요… '+pct+'%';await wait(0);}}
+    await chain;bar.style.width='100%';}catch(e){console.warn(e);}
+  loading=false;draw();el.classList.add('gone');setTimeout(()=>el.remove(),400);
+  // 아주 느린 기기에서 다 못 그렸으면 나머지는 쉬는 틈에 하나씩
+  addEventListener('pointerdown',()=>touched=performance.now(),true);
+  for(const [key,id] of listThumbs(TABS.map(t=>t[0]).filter(k=>k!=='bg'))){
+    if(thumbs[key+':'+id])continue;
+    do{await wait(250);}while(game||show||performance.now()-touched<1500);
+    await queue(()=>makeThumb(key,id));}}
 let chain=Promise.resolve();
 const queue=f=>chain=chain.then(f).catch(e=>console.error(e));
 function refresh(){try{if(!game)localStorage.setItem('mong-proto',JSON.stringify(S));}catch(e){}return queue(async()=>{await build();resize();});}
@@ -625,7 +652,7 @@ function draw(){
     b.onclick=()=>{if(key==='acc'){const sl=ACC[id].slot;if(S.acc[sl]===id)delete S.acc[sl];else S.acc[sl]=id;}else{S[key]=id;if(key==='top'||key==='bottom')S.dress='none';if(key==='eyes'||key==='mouth')S.face='basic';}draw();refresh();};
     if(key==='bg'){const sw=document.createElement('div');sw.style.cssText='aspect-ratio:1;border-radius:10px;background:'+items[id].css;img.replaceWith(sw);continue;}
     const tk=key+':'+id;
-    if(thumbs[tk])img.src=thumbs[tk];else queue(async()=>{if(!thumbs[tk])thumbs[tk]=await shot(key,id);img.src=thumbs[tk];await build();resize();renderer.render(scene,cam);});}
+    if(thumbs[tk])img.src=thumbs[tk];else if(!loading)queue(async()=>{if(!thumbs[tk])thumbs[tk]=await shot(key,id);img.src=thumbs[tk];await build();resize();renderer.render(scene,cam);});}
 }
 rnd.onclick=()=>{const pick=a=>a[Math.random()*a.length|0],keys=o=>Object.keys(o);
   Object.assign(S,{top:pick(keys(TOPS).filter(k=>k!=='none')),topC:pick(PAL),bottom:pick(keys(BOTTOMS)),bottomC:pick(PAL),shoes:pick(keys(SHOES)),shoesC:'',hair:pick(keys(HAIR)),bangs:pick(keys(BANGS)),hairC:pick(HAIRPAL),face:Math.random()<.6?'basic':pick(keys(FACE)),eyes:pick(keys(EYES)),eyeC:pick(EYEPAL),nose:pick(keys(NOSES)),mouth:pick(keys(MOUTHS)),shape:pick(keys(SHAPES)),move:pick(keys(MOVES)),acc:{},dress:Math.random()<.3?pick(keys(DRESSES).filter(k=>k!=='none')):'none',bg:pick(keys(BGS))});
@@ -755,10 +782,10 @@ function closeShow(){
 function leave(){closeShow();const before=game&&game.before;clearInterval(game&&game.timer);game=null;if(before)Object.assign(S,JSON.parse(before));hud.hidden=result.hidden=true;rnd.hidden=go.hidden=false;draw();refresh();}
 skip.onclick=()=>{if(show){show.t=FINAL+1.5;play(ending());}};
 go.onclick=again.onclick=()=>queue(async()=>start());done.onclick=finish;quit.onclick=free.onclick=()=>queue(async()=>leave());
-window.P={S,heard,audio:()=>ac&&ac.state,showAt:t=>{if(show){show.hold=true;show.t=t;}},show:()=>show&&{t:show.t,totals:show.totals,scores:show.scores},judge,index:(tab,id)=>{const t=TABS.find(x=>x[1]===tab);return Object.keys(t[2]).filter(k=>!(k==='none'&&t[0]==='top')).indexOf(id);},score:i=>score(THEMES[i]),themes:THEMES,set:async(o,t,a)=>{await chain;Object.assign(S,{acc:{}},o);await build();now=t;yaw=a;spin=0;},freeze(){loop=()=>{};},ready:()=>chain,
+window.P={thumbs,isLoading:()=>loading,S,heard,audio:()=>ac&&ac.state,showAt:t=>{if(show){show.hold=true;show.t=t;}},show:()=>show&&{t:show.t,totals:show.totals,scores:show.scores},judge,index:(tab,id)=>{const t=TABS.find(x=>x[1]===tab);return Object.keys(t[2]).filter(k=>!(k==='none'&&t[0]==='top')).indexOf(id);},score:i=>score(THEMES[i]),themes:THEMES,set:async(o,t,a)=>{await chain;Object.assign(S,{acc:{}},o);await build();now=t;yaw=a;spin=0;},freeze(){loop=()=>{};},ready:()=>chain,
   still(t,a){S&&pose(t);yaw=a;pose(t);renderer.render(scene,cam);return c.toDataURL();}};
 try{const o=JSON.parse(localStorage.getItem('mong-proto'));const ok={top:TOPS,bottom:BOTTOMS,dress:DRESSES,shoes:SHOES,hair:HAIR,bangs:BANGS,face:FACE,eyes:EYES,nose:NOSES,mouth:MOUTHS,shape:SHAPES,move:MOVES,bg:BGS};
   for(const k in o){if(ok[k]&&ok[k][o[k]])S[k]=o[k];if(/C$/.test(k))S[k]=o[k];if(k==='acc')for(const sl in o.acc)if(ACC[o.acc[sl]])S.acc[sl]=o.acc[sl];}}catch(e){}
 queue(()=>Promise.all(Object.values(ACC).filter(a=>a.glb).map(a=>load(a.glb))));
-refresh();draw();requestAnimationFrame(loop);
+refresh();draw();requestAnimationFrame(loop);prepare();
 </script></body></html>
